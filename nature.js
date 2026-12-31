@@ -1,16 +1,18 @@
 // Gum trees, sunflowers, fences, river rocks and the rickety wooden jetty.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { CONFIG } from './config.js';
-import { makeRng, stdMat, box, cyl, plankTexture, corrugatedTexture } from './util.js';
+import { makeRng, stdMat, box, cyl, addWindSway } from './util.js';
 import { groundHeight, riverCenterX } from './world.js';
+import { barkTexture, rockTexture, petalTexture, centreTexture, plankTexture, corrugatedTexture } from './textures.js';
 
 const W = CONFIG.world;
 
 // ---------------------------------------------------------------------------
 //  GUM TREES
 // ---------------------------------------------------------------------------
-const gumTrunkMat = stdMat(0xc9bca6, { roughness: 0.95 });
-const gumTrunkDark = stdMat(0x9c8f7c, { roughness: 0.95 });
+const barkTex = barkTexture();
+const gumTrunkMat = stdMat(0xffffff, { map: barkTex, roughness: 0.92 });
+const gumTrunkDark = stdMat(0xd9cfc0, { map: barkTex, roughness: 0.94 });
 const gumLeafMats = [0x6f8048, 0x7d8c54, 0x5f7442, 0x8a955c].map((c) => stdMat(c, { roughness: 1, flatShading: true }));
 
 export function makeGumTree(rng, scale = 1) {
@@ -34,23 +36,29 @@ export function makeGumTree(rng, scale = 1) {
     g.add(limb);
   }
 
-  // Drooping clumps of olive gum leaves
-  const clumps = 6 + Math.floor(rng() * 4);
+  // Drooping clumps of olive gum leaves in two tiers so the canopy feels fuller
+  const clumps = 8 + Math.floor(rng() * 5);
   for (let i = 0; i < clumps; i++) {
     const a = (i / clumps) * Math.PI * 2 + rng() * 0.6;
-    const r = (0.4 + rng() * 1.5) * scale;
-    const s = (0.95 + rng() * 0.85) * scale;
+    const r = (0.4 + rng() * 1.6) * scale;
+    const s = (0.85 + rng() * 0.85) * scale;
     const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), gumLeafMats[Math.floor(rng() * gumLeafMats.length)]);
-    blob.position.set(Math.cos(a) * r, trunkH * (0.86 + rng() * 0.26) - Math.abs(Math.cos(a)) * 0.2 * scale, Math.sin(a) * r);
-    blob.scale.set(s * 1.15, s * 0.62, s * 1.15);
+    blob.position.set(Math.cos(a) * r, trunkH * (0.84 + rng() * 0.30) - Math.abs(Math.cos(a)) * 0.2 * scale, Math.sin(a) * r);
+    blob.scale.set(s * 1.15, s * 0.58, s * 1.15);
     blob.castShadow = true; blob.receiveShadow = false;
     g.add(blob);
   }
   const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), gumLeafMats[0]);
   crown.position.y = trunkH * 1.08;
-  crown.scale.set(1.5 * scale, 0.8 * scale, 1.5 * scale);
+  crown.scale.set(1.55 * scale, 0.72 * scale, 1.55 * scale);
   crown.castShadow = true;
   g.add(crown);
+  // a lighter sun-touched top clump
+  const top = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), gumLeafMats[3]);
+  top.position.set(0.3 * scale, trunkH * 1.2, -0.2 * scale);
+  top.scale.set(1.0 * scale, 0.5 * scale, 1.0 * scale);
+  top.castShadow = true;
+  g.add(top);
   return g;
 }
 
@@ -318,9 +326,11 @@ export function createNature(scene, pathSamples) {
     }
   }
   const dummy = new THREE.Object3D();
+  // wind uniforms drive the sway on stems and flower heads
+  const windTime = { value: 0 };
   const stemGeo = new THREE.CylinderGeometry(0.024, 0.04, 1, 5);
   stemGeo.translate(0, 0.5, 0);
-  const stemMat = stdMat(0x5f7d3a);
+  const stemMat = addWindSway(stdMat(0x5f7d3a), windTime, { amp: 0.085 });
   const stemMesh = new THREE.InstancedMesh(stemGeo, stemMat, stems.length);
   stems.forEach(([x, gy, z, h, lean, rot], i) => {
     dummy.position.set(x, gy - 0.05, z);
@@ -333,11 +343,11 @@ export function createNature(scene, pathSamples) {
   scene.add(stemMesh);
 
   // Petal discs and brown centres, facing the morning sun (east, slightly up)
-  const petalGeo = new THREE.CircleGeometry(0.41, 14);
-  const petalMat = stdMat(0xffcc22, { roughness: 0.85, side: THREE.DoubleSide, emissive: 0x4a3000, emissiveIntensity: 0.4 });
+  const petalGeo = new THREE.CircleGeometry(0.43, 14);
+  const petalMat = addWindSway(stdMat(0xffcc22, { roughness: 0.85, side: THREE.DoubleSide, map: petalTexture(), emissive: 0x4a3000, emissiveIntensity: 0.35 }), windTime, { amp: 0.085, rigid: true });
   const petalMesh = new THREE.InstancedMesh(petalGeo, petalMat, petals.length);
-  const centreGeo = new THREE.CircleGeometry(0.17, 12);
-  const centreMat = stdMat(0x4a2c14, { roughness: 1, side: THREE.DoubleSide });
+  const centreGeo = new THREE.CircleGeometry(0.18, 12);
+  const centreMat = addWindSway(stdMat(0x4a2c14, { roughness: 1, side: THREE.DoubleSide, map: centreTexture() }), windTime, { amp: 0.085, rigid: true });
   const centreMesh = new THREE.InstancedMesh(centreGeo, centreMat, petals.length);
   const q = new THREE.Quaternion();
   const normal = new THREE.Vector3();
@@ -359,7 +369,7 @@ export function createNature(scene, pathSamples) {
   // (kept plain: the farm stays calm and uncluttered)
 
   // ---------------- River rocks (rocky outcrops) ----------------
-  const rockMat = stdMat(0x8c8178, { roughness: 1, flatShading: true });
+  const rockMat = stdMat(0xbdb2a6, { map: rockTexture(), roughness: 1, flatShading: true });
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const rockList = [];
   // Rocky side: far (east) bank outcrops
@@ -393,5 +403,133 @@ export function createNature(scene, pathSamples) {
   const jetty = makeJetty();
   scene.add(jetty);
 
-  return { treesGroup, jetty, sunflowerCount: petals.length };
+  // ---------------- Grass tufts (wind-swayed, quality scaled) ----------------
+  const G = CONFIG.graphics;
+  const maxGrass = Math.max(G.grass.low, G.grass.medium, G.grass.high);
+  const grass = buildGrassTufts(rng, maxGrass, pathSamples, windTime);
+  scene.add(grass.mesh);
+
+  function update(elapsed, dt) {
+    windTime.value = elapsed;
+  }
+
+  function setQuality(q) {
+    const n = G.grass[q] ?? G.grass.high;
+    grass.mesh.count = Math.min(n, grass.placed);
+  }
+
+  return { treesGroup, jetty, sunflowerCount: petals.length, update, setQuality, grass };
+}
+
+// ---------------------------------------------------------------------------
+//  GRASS TUFTS: little clumps of tapered blades, instanced and bent by wind
+// ---------------------------------------------------------------------------
+function makeTuftGeometry() {
+  const positions = [], colors = [], indices = [];
+  const rng = makeRng(1717);
+  const blades = 6;
+  let vBase = 0;
+  for (let b = 0; b < blades; b++) {
+    const ang = (b / blades) * Math.PI * 2 + rng() * 0.5;
+    const ox = Math.cos(ang) * (0.03 + rng() * 0.06), oz = Math.sin(ang) * (0.03 + rng() * 0.06);
+    const h = 0.24 + rng() * 0.22;
+    const w = 0.028 + rng() * 0.012;
+    const lean = 0.10 + rng() * 0.14;
+    const lx = Math.cos(ang) * lean, lz = Math.sin(ang) * lean;
+    // perpendicular across the blade
+    const px = Math.sin(ang) * w, pz = -Math.cos(ang) * w;
+    // 3 levels: base, middle, tip
+    const colsAt = [[0.26, 0.33, 0.16], [0.44, 0.52, 0.24], [0.66, 0.72, 0.38]];
+    const row = [
+      [ox - px, 0, oz - pz, ox + px, 0, oz + pz],
+      [ox + lx * 0.45 - px * 0.65, h * 0.55, oz + lz * 0.45 - pz * 0.65, ox + lx * 0.45 + px * 0.65, h * 0.55, oz + lz * 0.45 + pz * 0.65],
+    ];
+    for (let r = 0; r < 2; r++) {
+      const [x0, y0, z0, x1, y1, z1] = row[r];
+      positions.push(x0, y0, z0, x1, y1, z1);
+      const c = colsAt[r];
+      colors.push(c[0], c[1], c[2], c[0], c[1], c[2]);
+    }
+    // tip point
+    positions.push(ox + lx, h, oz + lz);
+    const ct = colsAt[2];
+    colors.push(ct[0], ct[1], ct[2]);
+    // two triangles per blade (left column: 0,2, right: 1,3, tip: 4)
+    indices.push(vBase, vBase + 1, vBase + 2, vBase + 1, vBase + 3, vBase + 2, vBase + 2, vBase + 3, vBase + 4);
+    vBase += 5;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildGrassTufts(rng, maxCount, pathSamples, windTime) {
+  const geo = makeTuftGeometry();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  addWindSway(mat, windTime, { amp: 0.22 });
+  const mesh = new THREE.InstancedMesh(geo, mat, maxCount);
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+
+  const nearPath = (x, z, pad) => {
+    if (!pathSamples) return false;
+    for (const p of pathSamples) {
+      for (const [px, pz] of p.pts) {
+        if (Math.abs(px - x) < p.half + pad && Math.abs(pz - z) < p.half + pad && Math.hypot(px - x, pz - z) < p.half + pad) return true;
+      }
+    }
+    return false;
+  };
+  const blocked = (x, z) => {
+    if (Math.abs(x) < 9.6 && Math.abs(z) < 8.4) return true;              // house and deck
+    if (x > 8.5 && x < 15.5 && z > 16.8 && z < 23.5) return true;         // shed
+    if (x > 22 && x < 32 && z > -13 && z < -3) return true;               // chook pen
+    if (x > 11 && x < 19 && z > -19 && z < -11) return true;              // veggie garden
+    if (x > 79 && x < 99 && Math.abs(z - 6) < 3.5) return true;           // jetty
+    if (x > 60 && x < 100 && Math.abs(z) < 1) return true;
+    return false;
+  };
+
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const green = new THREE.Color(0x9db468), dry = new THREE.Color(0xe0c682), dark = new THREE.Color(0x7d9650);
+  let placed = 0, tries = 0;
+  while (placed < maxCount && tries < maxCount * 8) {
+    tries++;
+    // cluster grass near the yard, river bank, paths and paddock edge
+    const x = -78 + rng() * 182, z = -64 + rng() * 138;
+    const gy = groundHeight(x, z);
+    if (gy < CONFIG.world.waterLevel + 0.25) continue;
+    if (blocked(x, z)) continue;
+    if (nearPath(x, z, 0.15)) continue;
+    // more grass in greener spots
+    const n = noiseTuft(x, z);
+    if (n < 0.32 && rng() > 0.25) continue;
+    const s = 0.8 + rng() * 1.3;
+    dummy.position.set(x, gy - 0.02, z);
+    dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+    dummy.scale.set(s, s * (0.8 + rng() * 0.6), s);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(placed, dummy.matrix);
+    // mix green and dry golden clumps
+    const t = rng();
+    if (t < 0.5) col.copy(green).lerp(dry, rng() * 0.5);
+    else if (t < 0.8) col.copy(dry).lerp(dark, rng() * 0.4);
+    else col.copy(dark);
+    mesh.setColorAt(placed, col);
+    placed++;
+  }
+  mesh.count = placed;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return { mesh, placed };
+}
+
+function noiseTuft(x, z) {
+  const v = Math.sin(x * 0.09 + 1.7) * Math.cos(z * 0.07 - 0.4) + Math.sin(x * 0.31 + z * 0.23) * 0.5;
+  return (v + 1.5) / 3;
 }

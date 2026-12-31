@@ -6,6 +6,7 @@ import { createNature } from './nature.js';
 import { createBuildings } from './buildings.js';
 import { Character } from './character.js';
 import { createAnimals } from './animals.js';
+import { createEffects } from './effects.js';
 import { Ambience } from './audio.js';
 import { clamp, lerp } from './util.js';
 
@@ -67,6 +68,7 @@ const nature = createNature(scene, world.pathSamples);
 const buildings = createBuildings(scene);
 const character = new Character(scene);
 const animals = createAnimals(scene);
+const effects = createEffects(scene);
 const ambience = new Ambience();
 
 // ---------------------------------------------------------------------------
@@ -326,13 +328,19 @@ function applyQuality() {
   else if (q === 'medium') renderer.setPixelRatio(Math.min(dpr, 1.25));
   else renderer.setPixelRatio(Math.min(dpr, 2));
   const shadows = q !== 'low';
+  const shadowSize = q === 'high' ? 2048 : 1024;
+  if (world.sun.shadow.mapSize.x !== shadowSize) {
+    world.sun.shadow.mapSize.set(shadowSize, shadowSize);
+    if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+  }
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;
     world.sun.castShadow = shadows;
-    world.sun.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024);
-    if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
     scene.traverse((o) => { if (o.material) { const mats = Array.isArray(o.material) ? o.material : [o.material]; mats.forEach((m) => { m.needsUpdate = true; }); } });
   }
+  // detail scales with quality: grass, dust, fireflies, birds
+  nature.setQuality(q);
+  effects.setQuality(q);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
 
@@ -529,6 +537,8 @@ window.__farm = {
     joy: [tch.joyX, tch.joyY],
     joyActive: tch.joyActive,
     fast: tch.fast,
+    quality: settings.quality,
+    grassCount: nature.grass ? nature.grass.mesh.count : 0,
     errorCount: errors.length,
   }),
   debugView,
@@ -556,6 +566,8 @@ function frame() {
   renderer.toneMappingExposure = env.exposure;
   buildings.update(elapsed, dt, env);
   world.update(elapsed, dt);
+  nature.update(elapsed, dt);
+  effects.update(elapsed, dt, env, camera);
   animals.update(dt, elapsed);
 
   // --- Character movement (walk mode) ---

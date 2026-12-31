@@ -104,3 +104,31 @@ export function cyl(rt, rb, h, mat, seg = 10, cast = true) {
 export function stdMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0.0, ...opts });
 }
+
+// Adds a gentle wind sway to any standard material (instanced or not).
+// Non-rigid parts sway more the higher they are; rigid parts (flower heads)
+// move together by the same amount. `amp` is metres of sway.
+export function addWindSway(mat, timeUniform, opts = {}) {
+  const amp = opts.amp ?? 0.08;
+  const rigid = !!opts.rigid;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = timeUniform;
+    shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float windX = instanceMatrix[3][0];
+        float windZ = instanceMatrix[3][2];
+      #else
+        float windX = 0.0;
+        float windZ = 0.0;
+      #endif
+      float windPh = uWindTime * 1.5 + windX * 0.38 + windZ * 0.27;
+      float windF = ${rigid ? '1.0' : 'clamp(transformed.y, 0.0, 1.6)'};
+      transformed.x += (sin(windPh) + sin(windPh * 2.3) * 0.3) * ${amp.toFixed(4)} * windF;
+      transformed.z += cos(windPh * 0.8) * ${(amp * 0.55).toFixed(4)} * windF;`
+    );
+  };
+  mat.customProgramCacheKey = () => 'wind_' + amp.toFixed(4) + (rigid ? '_r' : '_f');
+  return mat;
+}

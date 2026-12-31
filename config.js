@@ -27,42 +27,46 @@ export const CONFIG = {
     dawn: {
       label: 'Dawn',
       sunElevation: 9, sunAzimuth: 96,
-      sunColor: 0xffb27a, sunIntensity: 1.5,
-      hemiSky: 0xb9c7ff, hemiGround: 0x6a4a3c, hemiIntensity: 0.55,
-      skyTop: 0x4a6fb5, skyMid: 0xf2a58a, skyHorizon: 0xffd9a8,
-      fogColor: 0xe8b79a, fogDensity: 0.0032,
+      sunColor: 0xffc08a, sunIntensity: 1.5,
+      hemiSky: 0xbccbff, hemiGround: 0x6e5342, hemiIntensity: 0.62,
+      skyTop: 0x4f74bd, skyMid: 0xe8a898, skyHorizon: 0xffd9b0,
+      fogColor: 0xe6c0a8, fogDensity: 0.0030,
       ambient: 0.28, exposure: 1.0, stars: 0.25,
-      windowGlow: 0.9, waterTint: 0x6f8aa8, fogAmount: 1.0,
+      windowGlow: 0.9, waterTint: 0x7d98b4, fogAmount: 1.0,
+      motes: 0.55, fireflies: 0.15, clouds: 0.55, sunGlow: 0.75,
     },
     day: {
       label: 'Clear day',
       sunElevation: 56, sunAzimuth: 70,
-      sunColor: 0xfff3dc, sunIntensity: 2.1,
-      hemiSky: 0xbfe0ff, hemiGround: 0x8a5a3a, hemiIntensity: 0.7,
-      skyTop: 0x3f86d6, skyMid: 0x9fd0f0, skyHorizon: 0xeca56b,   // hints of red dirt horizon
-      fogColor: 0xecd3b4, fogDensity: 0.0016,
-      ambient: 0.32, exposure: 1.02, stars: 0.0,
-      windowGlow: 0.25, waterTint: 0x5fa3b8, fogAmount: 0.6,
+      sunColor: 0xfff1d8, sunIntensity: 2.0,
+      hemiSky: 0xbfe0ff, hemiGround: 0x8a5a3a, hemiIntensity: 0.72,
+      skyTop: 0x3f86d6, skyMid: 0xa6d2ee, skyHorizon: 0xf2c79a,   // soft warm horizon
+      fogColor: 0xead9c2, fogDensity: 0.0015,
+      ambient: 0.32, exposure: 1.0, stars: 0.0,
+      windowGlow: 0.25, waterTint: 0x62a8bc, fogAmount: 0.6,
+      motes: 0.12, fireflies: 0.0, clouds: 0.55, sunGlow: 0.45,
     },
     golden: {
       label: 'Golden hour',
-      sunElevation: 13, sunAzimuth: 255,
-      sunColor: 0xffb056, sunIntensity: 2.6,
-      hemiSky: 0xffd7a8, hemiGround: 0x7a4630, hemiIntensity: 0.62,
-      skyTop: 0x5a78b8, skyMid: 0xf3a86e, skyHorizon: 0xffd28a,
-      fogColor: 0xf0b57c, fogDensity: 0.0026,
-      ambient: 0.30, exposure: 1.05, stars: 0.0,
-      windowGlow: 0.75, waterTint: 0x7b98a6, fogAmount: 1.0,
+      sunElevation: 12, sunAzimuth: 255,
+      sunColor: 0xffc27a, sunIntensity: 2.35,
+      hemiSky: 0xffe2c0, hemiGround: 0x80543a, hemiIntensity: 0.68,
+      skyTop: 0x5c82c4, skyMid: 0xf0b184, skyHorizon: 0xffdca8,
+      fogColor: 0xf2c592, fogDensity: 0.0024,
+      ambient: 0.30, exposure: 1.0, stars: 0.0,
+      windowGlow: 0.8, waterTint: 0x88a8b8, fogAmount: 1.0,
+      motes: 0.85, fireflies: 0.1, clouds: 0.5, sunGlow: 1.0,
     },
     dusk: {
       label: 'Dusk',
       sunElevation: 2, sunAzimuth: 262,
-      sunColor: 0xff7a4a, sunIntensity: 1.2,
-      hemiSky: 0x9d86c9, hemiGround: 0x4a2e30, hemiIntensity: 0.45,
-      skyTop: 0x2c3a78, skyMid: 0xc4628a, skyHorizon: 0xff9a62,
-      fogColor: 0x9c6a7a, fogDensity: 0.0034,
-      ambient: 0.26, exposure: 1.0, stars: 0.55,
-      windowGlow: 1.0, waterTint: 0x8a6f90, fogAmount: 1.0,
+      sunColor: 0xff8a58, sunIntensity: 1.25,
+      hemiSky: 0xa58fd0, hemiGround: 0x4e3436, hemiIntensity: 0.5,
+      skyTop: 0x2f3f80, skyMid: 0xc86e92, skyHorizon: 0xffa878,
+      fogColor: 0xa67888, fogDensity: 0.0032,
+      ambient: 0.26, exposure: 1.02, stars: 0.55,
+      windowGlow: 1.05, waterTint: 0x8f7fa0, fogAmount: 1.0,
+      motes: 0.6, fireflies: 0.8, clouds: 0.55, sunGlow: 0.8,
     },
     night: {
       label: 'Night',
@@ -72,7 +76,8 @@ export const CONFIG = {
       skyTop: 0x060a1c, skyMid: 0x101a3c, skyHorizon: 0x23305c,
       fogColor: 0x0d1430, fogDensity: 0.0042,
       ambient: 0.22, exposure: 1.15, stars: 1.0,
-      windowGlow: 1.2, waterTint: 0x26345e, fogAmount: 0.85,
+      windowGlow: 1.25, waterTint: 0x26345e, fogAmount: 0.85,
+      motes: 0.0, fireflies: 1.0, clouds: 0.3, sunGlow: 0.5,
     },
   },
 
@@ -148,6 +153,14 @@ export const CONFIG = {
     goats: 3,
     chooks: 5,
     chookPenHalf: 3.2,
+  },
+
+  // ---- GRAPHICS DETAIL (scaled by the Picture quality menu) ----------------
+  graphics: {
+    grass: { low: 650, medium: 1700, high: 3400 },       // grass tufts in the yard
+    dust: { low: 0, medium: 110, high: 190 },            // golden-hour dust motes
+    fireflies: { low: 0, medium: 40, high: 70 },         // night fireflies
+    birds: 7,                                            // birds circling high
   },
 
   // ---- AUDIO ---------------------------------------------------------------

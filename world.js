@@ -2,6 +2,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { CONFIG } from './config.js';
 import { clamp, lerp, smoothstep, noise2, colorLerp, makeRng } from './util.js';
+import { dirtTexture, grassDetailTexture } from './textures.js';
 
 const W = CONFIG.world;
 
@@ -62,6 +63,10 @@ export function createWorld(scene) {
     uSunColor: { value: new THREE.Color(0xffb056) },
     uSunDir: { value: new THREE.Vector3(0.5, 0.2, 0.3) },
     uGlow: { value: 1.0 },
+    uTime: { value: 0 },
+    uCloud: { value: 0.5 },
+    uCloudLit: { value: new THREE.Color(0xffe0c0) },
+    uCloudShade: { value: new THREE.Color(0x8a90b8) },
   };
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(720, 40, 24),
@@ -75,18 +80,48 @@ export function createWorld(scene) {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        uniform vec3 uTop, uMid, uHorizon, uSunColor, uSunDir;
-        uniform float uGlow;
+        uniform vec3 uTop, uMid, uHorizon, uSunColor, uSunDir, uCloudLit, uCloudShade;
+        uniform float uGlow, uTime, uCloud;
         varying vec3 vDir;
+        float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                     mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+          return v;
+        }
         void main() {
           vec3 d = normalize(vDir);
           float h = d.y;
-          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.20, h));
-          col = mix(col, uTop, smoothstep(0.16, 0.72, h));
+          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.22, h));
+          col = mix(col, uTop, smoothstep(0.14, 0.75, h));
+          // warm haze hugging the horizon
+          col = mix(col, uHorizon * 1.06, smoothstep(0.12, 0.0, h) * 0.32);
           if (h < 0.0) col = mix(uHorizon, uHorizon * 0.55, clamp(-h * 4.0, 0.0, 1.0));
-          float s = max(dot(d, normalize(uSunDir)), 0.0);
-          col += uSunColor * (pow(s, 420.0) * 3.0 + pow(s, 16.0) * 0.42 + pow(s, 3.0) * 0.10) * uGlow;
-          gl_FragColor = vec4(col, 1.0);
+          vec3 sd = normalize(uSunDir);
+          float s = max(dot(d, sd), 0.0);
+          vec3 sky = col;
+          // soft drifting clouds, lit from the sun side
+          if (h > 0.015 && uCloud > 0.01) {
+            vec2 cp = d.xz / (h + 0.22) * 1.45 + vec2(uTime * 0.010, uTime * 0.004);
+            float c = fbm(cp);
+            float cover = smoothstep(0.56 - uCloud * 0.24, 0.80, c);
+            float lit = fbm(cp + sd.xz * 0.28);
+            vec3 ccol = mix(uCloudShade, uCloudLit, clamp(lit * 1.35, 0.0, 1.0));
+            ccol += uSunColor * pow(s, 6.0) * 0.45;
+            col = mix(col, ccol, cover * smoothstep(0.015, 0.16, h) * 0.82);
+          }
+          // sun / moon disc and glow sit over the clouds
+          col += uSunColor * (pow(s, 420.0) * 3.2 + pow(s, 18.0) * 0.5 + pow(s, 3.0) * 0.12) * uGlow;
+          // deepen the sky away from the sun (a little extra colour depth)
+          float away = 1.0 - s;
+          col = mix(col, col * vec3(0.93, 0.96, 1.06), away * 0.35 * smoothstep(0.1, 0.6, h));
+          gl_FragColor = vec4(mix(sky, col, 1.0), 1.0);
         }`,
     })
   );
@@ -94,7 +129,7 @@ export function createWorld(scene) {
   scene.add(sky);
 
   // ---------------- Stars ----------------
-  const starCount = 1100;
+  const starCount = 1500;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = rng() * Math.PI * 2;
@@ -177,7 +212,8 @@ export function createWorld(scene) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0 }));
+  const terrainDetail = grassDetailTexture();
+  const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: terrainDetail, roughness: 1.0, metalness: 0.0 }));
   terrain.receiveShadow = true;
   scene.add(terrain);
 
@@ -189,6 +225,8 @@ export function createWorld(scene) {
     uShallow: { value: new THREE.Color(0x8fb6b8) },
     uDeep: { value: new THREE.Color(0x3d7288) },
     uSky: { value: new THREE.Color(0xf3a86e) },
+    uSkyTop: { value: new THREE.Color(0x5a78b8) },
+    uBank: { value: new THREE.Color(0x3a4432) },
     uSunColor: { value: new THREE.Color(0xffb056) },
     uSparkle: { value: 0.8 },
   };
@@ -205,23 +243,36 @@ export function createWorld(scene) {
         }`,
       fragmentShader: /* glsl */`
         uniform float uTime, uFlow, uRiverX, uBend, uFreq, uHalfW, uSparkle;
-        uniform vec3 uShallow, uDeep, uSky, uSunColor;
+        uniform vec3 uShallow, uDeep, uSky, uSkyTop, uBank, uSunColor;
         varying vec3 vWorld;
         void main() {
           float cx = uRiverX + uBend * sin(vWorld.z * uFreq);
           float dist = abs(vWorld.x - cx);
           float t = clamp((uHalfW + 4.0 - dist) / (uHalfW * 1.05), 0.0, 1.0);
-          vec2 p = vec2(vWorld.x * 0.8, vWorld.z - uTime * uFlow * 4.0);
-          float n = sin(p.x * 0.55 + sin(p.y * 0.28) * 1.6) * 0.5
-                  + sin(p.y * 0.85 + p.x * 0.22 + 1.3) * 0.28
-                  + sin((p.x + p.y) * 1.6) * 0.12
-                  + sin(p.y * 0.12 - uTime * 0.4) * 0.25;
-          vec3 col = mix(uShallow, uDeep, smoothstep(0.08, 0.62, t));
-          col = mix(col, uSky, 0.34 + 0.14 * n);
+          vec2 p = vec2(vWorld.x * 0.85, vWorld.z - uTime * uFlow * 4.0);
+          // layered gentle ripples drifting downstream
+          float w1 = sin(p.x * 0.55 + sin(p.y * 0.28) * 1.6 + uTime * 0.3);
+          float w2 = sin(p.y * 0.95 + p.x * 0.22 + 1.3 - uTime * uFlow * 0.55);
+          float w3 = sin((p.x + p.y) * 1.9 + uTime * 0.9);
+          float w4 = sin(p.y * 2.7 - p.x * 0.6 - uTime * 1.3);
+          float n = w1 * 0.42 + w2 * 0.28 + w3 * 0.16 + w4 * 0.10;
+          // body colour: shallow near the sandy bank, deeper in the middle
+          vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.62, t));
+          // soft reflections of the far bank trees in bands near the edges
+          float band = smoothstep(0.42, 0.98, t) * (0.5 + 0.5 * sin(vWorld.z * 0.33 + sin(vWorld.z * 0.11) * 2.2 + n * 2.0));
+          col = mix(col, uBank, band * 0.34 * (0.65 + 0.35 * n));
+          // sky reflection grows at shallow viewing angles (fresnel)
+          vec3 V = normalize(cameraPosition - vWorld);
+          float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2);
+          float refl = clamp(V.y * 0.9 + n * 0.10, 0.0, 1.0);
+          vec3 skyRefl = mix(uSky, uSkyTop, refl);
+          float mixAmt = clamp(0.30 + fres * 0.48 + n * 0.10, 0.0, 0.92);
+          col = mix(col, skyRefl, mixAmt);
+          // sun glitter and sparkles
           float sparkle = pow(max(0.0, n * 0.5 + 0.5), 7.0);
-          col += uSunColor * sparkle * uSparkle * 0.42;
+          col += uSunColor * sparkle * uSparkle * 0.30;
           float glint = pow(max(0.0, sin(p.x * 1.1 + p.y * 0.45) * sin(p.y * 0.27 - uTime * uFlow * 0.8)), 18.0);
-          col += uSunColor * glint * 0.25 * uSparkle;
+          col += uSunColor * glint * 0.32 * uSparkle;
           float alpha = smoothstep(0.0, 0.16, t) * 0.94 + 0.06;
           gl_FragColor = vec4(col, alpha);
         }`,
@@ -278,7 +329,8 @@ export function createWorld(scene) {
     // A short loop back along the paddock fence
     { pts: [[-44, 4], [-42, -10], [-36, -24], [-26, -34], [10, -38]], w: 1.5 },
   ];
-  const pathMat = new THREE.MeshStandardMaterial({ color: 0xb25c36, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const dirtTex = dirtTexture();
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0xe0b89c, map: dirtTex, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const pathGroup = new THREE.Group();
   const pathSamples = [];
   for (const def of pathDefs) {
@@ -341,13 +393,19 @@ export function createWorld(scene) {
     skyUniforms.uSunColor.value.copy(env.sunColor);
     skyUniforms.uSunDir.value.copy(sunDir);
     skyUniforms.uGlow.value = 1.0;
+    skyUniforms.uCloud.value = env.clouds ?? 0.5;
+    // cloud colours: sunlit warm on top, cooler shadow underneath
+    skyUniforms.uCloudLit.value.copy(env.skyMid).lerp(env.sunColor, 0.45).lerp(env.skyHorizon, 0.25);
+    skyUniforms.uCloudShade.value.copy(env.skyTop).lerp(env.fogColor, 0.45).multiplyScalar(0.86);
 
     starMat.opacity = env.stars;
 
-    // Water tint follows the time of day
-    waterUniforms.uShallow.value.copy(env.waterTint).lerp(env.skyHorizon, 0.45);
-    waterUniforms.uDeep.value.copy(env.waterTint).multiplyScalar(0.8);
+    // Water tint follows the time of day: lighter, golden at golden hour
+    waterUniforms.uShallow.value.copy(env.waterTint).lerp(env.skyHorizon, 0.6).multiplyScalar(1.08);
+    waterUniforms.uDeep.value.copy(env.waterTint).multiplyScalar(0.82).lerp(env.skyMid, 0.18);
     waterUniforms.uSky.value.copy(env.skyMid);
+    waterUniforms.uSkyTop.value.copy(env.skyTop);
+    colorLerp(new THREE.Color(0x38462f), env.hemiGround, 0.35, waterUniforms.uBank.value).multiplyScalar(lerp(0.25, 0.75, clamp(env.sunIntensity / 2.4, 0, 1)));
     waterUniforms.uSunColor.value.copy(env.sunColor);
     waterUniforms.uSparkle.value = lerp(0.35, 1.0, clamp(env.sunIntensity / 2.4, 0, 1));
 
@@ -358,6 +416,7 @@ export function createWorld(scene) {
 
   function update(elapsed, dt) {
     waterUniforms.uTime.value = elapsed;
+    skyUniforms.uTime.value = elapsed;
   }
 
   return { applyEnvironment, update, sun, hemi, ambient, skyUniforms, waterUniforms, terrain, hills, sunDir, pathSamples };

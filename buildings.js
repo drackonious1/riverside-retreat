@@ -1,7 +1,8 @@
 // Farmhouse, porch, shed, woodpile, chook pen and veggie garden.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { CONFIG } from './config.js';
-import { stdMat, box, cyl, weatherboardTexture, corrugatedTexture, plankTexture, makeRng } from './util.js';
+import { stdMat, box, cyl, makeRng } from './util.js';
+import { weatherboardTexture, corrugatedTexture, plankTexture, timberTexture, glowTexture } from './textures.js';
 import { groundHeight } from './world.js';
 
 const DECK_Y = 0.45;
@@ -11,9 +12,11 @@ const wbTex = weatherboardTexture('#ecdfc4', '#b8a580');
 const corrTex = corrugatedTexture(11, '#9da4a8');
 const corrRoofMat = stdMat(0xc4cbcf, { map: corrTex, roughness: 0.62, metalness: 0.0 });
 const creamTrim = stdMat(0xf4ecd9, { roughness: 0.85 });
-const timberMat = stdMat(0x7d6144, { roughness: 0.95 });
+const timberTex = timberTexture();
+timberTex.repeat.set(2, 2);
+const timberMat = stdMat(0xb99c7c, { map: timberTex, roughness: 0.95 });
 const timberDark = stdMat(0x5b4632, { roughness: 1 });
-const wallMat = stdMat(0xecdfc4, { map: wbTex, roughness: 0.9 });
+const wallMat = stdMat(0xffffff, { map: wbTex, roughness: 0.9 });
 const doorMat = stdMat(0x1d4633, { roughness: 0.7 });
 
 function makeWindow(w, h, glassMat) {
@@ -329,8 +332,82 @@ function buildHouse(glassMat) {
     const boot = box(0.14, 0.28, 0.12, stdMat(0x5a4632, { roughness: 1 })); boot.position.set(HX + 0.42, DECK_Y + 0.14, dz); g.add(boot);
   }
 
+  // ----- Warm fairy lights strung along the veranda eave -----
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffa64d, emissiveIntensity: 1.2, roughness: 0.4 });
+  const bulbGeo = new THREE.SphereGeometry(0.038, 7, 6);
+  const bulbSpots = [];
+  for (let z = -6.2; z <= 6.2; z += 0.42) {
+    if (Math.abs(z) < 1.35) continue; // gap over the steps
+    bulbSpots.push([8.12, 2.6 - Math.abs(Math.sin(z * 1.3)) * 0.05, z]);
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      const x = 5.2 + i * 0.3;
+      bulbSpots.push([sx * x, 2.6 - Math.abs(Math.sin(x * 1.3)) * 0.05, sx > 0 ? -6.86 : 6.86]);
+    }
+  }
+  const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbSpots.length);
+  const bm = new THREE.Matrix4();
+  bulbSpots.forEach(([x, y, z], i) => { bm.makeTranslation(x, y, z); bulbMesh.setMatrixAt(i, bm); });
+  bulbMesh.castShadow = false;
+  g.add(bulbMesh);
+
+  // Soft glow halos over the windows (warm at dusk and night)
+  const glowTex = glowTexture();
+  anim.glowSprites = [];
+  const glowAt = (x, y, z, sx, sy) => {
+    const m = new THREE.SpriteMaterial({ map: glowTex, color: 0xffb45a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const s = new THREE.Sprite(m);
+    s.position.set(x, y, z); s.scale.set(sx, sy, 1); s.renderOrder = 2;
+    g.add(s);
+    anim.glowSprites.push(m);
+  };
+  glowAt(HX + 0.22, DECK_Y + 1.75, -2.55, 3.4, 2.8);
+  glowAt(HX + 0.22, DECK_Y + 1.75, 2.55, 2.6, 2.6);
+  glowAt(6.05, DECK_Y + 2.25, 0.72, 1.2, 1.2);
+
+  // ----- A few extra porch props: hanging basket, watering can, stacked pots -----
+  {
+    const hb = new THREE.Group();
+    hb.position.set(7.25, 2.66, -0.95);
+    const hbRope = cyl(0.012, 0.012, 0.5, stdMat(0x4a4038), 4); hbRope.position.y = -0.25; hb.add(hbRope);
+    const hbBasket = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 1.9, Math.PI * 0.55, Math.PI * 0.45), stdMat(0xa87c4c, { roughness: 0.95, side: THREE.DoubleSide }));
+    hbBasket.position.y = -0.56; hb.add(hbBasket);
+    const hbRng = makeRng(71);
+    for (let i = 0; i < 9; i++) {
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), leafMat);
+      leaf.position.set((hbRng() - 0.5) * 0.34, -0.42 + hbRng() * 0.1, (hbRng() - 0.5) * 0.34);
+      hb.add(leaf);
+    }
+    for (let i = 0; i < 7; i++) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 6), stdMat(i % 2 ? 0xf06a7a : 0xe98c6a, { roughness: 0.85 }));
+      fl.position.set((hbRng() - 0.5) * 0.38, -0.34 + hbRng() * 0.14, (hbRng() - 0.5) * 0.38);
+      hb.add(fl);
+    }
+    g.add(hb);
+    anim.hangingBasket = hb;
+
+    // watering can by the pots
+    const can = new THREE.Group();
+    can.position.set(7.4, DECK_Y, -5.35);
+    const canBody = cyl(0.1, 0.115, 0.24, stdMat(0x7f9aa6, { roughness: 0.5, metalness: 0.15 }), 12); canBody.position.y = 0.12; can.add(canBody);
+    const canSpout = cyl(0.02, 0.035, 0.26, stdMat(0x7f9aa6, { roughness: 0.5, metalness: 0.15 }), 8);
+    canSpout.position.set(0.16, 0.17, 0.02); canSpout.rotation.z = -0.85; can.add(canSpout);
+    const canHandle = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 6, 12, Math.PI), stdMat(0x7f9aa6, { roughness: 0.5, metalness: 0.15 }));
+    canHandle.position.set(-0.03, 0.22, 0); canHandle.rotation.y = Math.PI / 2; can.add(canHandle);
+    g.add(can);
+
+    // two stacked terracotta pots
+    for (let i = 0; i < 2; i++) {
+      const p = cyl(0.15 - i * 0.03, 0.11, 0.22, potMat, 10);
+      p.position.set(7.5, DECK_Y + 0.11 + i * 0.14, 5.25);
+      g.add(p);
+    }
+  }
+
   anim.lampMat = lampMat;
   anim.lanternLight = lanternLight;
+  anim.bulbMat = bulbMat;
   return { group: g, anim };
 }
 
@@ -398,6 +475,32 @@ function buildShed() {
   // hang a coil of rope on the side wall
   const rope = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 14), stdMat(0xc9b48a));
   rope.position.set(-W / 2 + 0.16, floorY + 1.7, 0.6); rope.rotation.y = Math.PI / 2; g.add(rope);
+
+  // ----- Props around the shed: rain barrel, crates, hay bale, bucket -----
+  {
+    const steel = stdMat(0x8e9499, { roughness: 0.55, metalness: 0.2 });
+    const barrel = new THREE.Group();
+    barrel.position.set(W / 2 + 0.75, floorY, -0.4);
+    const bBody = cyl(0.3, 0.27, 0.82, stdMat(0x6f5a44, { map: plankTexture('#7a6248', '#3a2a1a', 8, true), roughness: 0.95 }), 14); bBody.position.y = 0.41; barrel.add(bBody);
+    for (const by of [0.16, 0.66]) {
+      const band = cyl(0.305, 0.305, 0.045, steel, 14, false); band.position.y = by; barrel.add(band);
+    }
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.26, 14), stdMat(0x3f5868, { roughness: 0.15, metalness: 0.1 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.79; barrel.add(water);
+    g.add(barrel);
+
+    const crateMat = stdMat(0xa88a62, { map: plankTexture('#9a7c56', '#3e2c1c', 4, false), roughness: 0.95 });
+    const c1 = box(0.62, 0.42, 0.46, crateMat); c1.position.set(2.4, floorY + 0.21, D / 2 + 0.55); c1.rotation.y = 0.25; g.add(c1);
+    const c2 = box(0.5, 0.34, 0.4, crateMat); c2.position.set(2.45, floorY + 0.59, D / 2 + 0.52); c2.rotation.y = -0.2; g.add(c2);
+    const c3 = box(0.55, 0.38, 0.44, crateMat); c3.position.set(3.05, floorY + 0.19, D / 2 + 0.35); c3.rotation.y = 0.7; g.add(c3);
+
+    const hayMat = stdMat(0xd9b968, { roughness: 1 });
+    for (const [hx, hz, hy] of [[-3.2, D / 2 + 0.5, 0], [-3.25, D / 2 + 0.52, 0.52]]) {
+      const hay = box(0.95, 0.5, 0.52, hayMat); hay.position.set(hx, floorY + 0.25 + hy, hz); hay.rotation.y = 0.08; g.add(hay);
+      const twine = box(0.97, 0.02, 0.54, stdMat(0xb08a5a)); twine.position.set(hx, floorY + 0.25 + hy, hz); twine.rotation.y = 0.08; g.add(twine);
+    }
+    const bucket2 = cyl(0.15, 0.11, 0.26, steel, 10); bucket2.position.set(1.75, floorY + 0.13, D / 2 + 0.75); g.add(bucket2);
+  }
 
   const [x, z, r] = CONFIG.layout.shed;
   g.position.set(x, groundHeight(x, z) - 0.02, z);
@@ -572,12 +675,19 @@ export function createBuildings(scene) {
       c.rotation.z = Math.sin(t * 1.7 + p) * 0.085 + Math.sin(t * 0.9 + p) * 0.03;
       c.rotation.x = Math.sin(t * 1.3 + p * 2) * 0.05;
     }
-    // Windows and the porch lantern glow warm as the light drops
+    // Windows, fairy lights and the porch lantern glow warm as the light drops
     const glow = env.windowGlow;
-    glassMat.emissiveIntensity = glow * 0.95;
-    anim.lampMat.emissiveIntensity = 0.25 + glow * 1.4;
-    anim.lanternLight.intensity = glow * 7;
+    glassMat.emissiveIntensity = glow * 1.45;
+    anim.lampMat.emissiveIntensity = 0.3 + glow * 2.2;
+    anim.lanternLight.intensity = glow * 9;
+    if (anim.bulbMat) anim.bulbMat.emissiveIntensity = Math.max(0.1, glow * 2.6 - 0.5);
+    if (anim.glowSprites) for (const m of anim.glowSprites) m.opacity = clamp01((glow - 0.35) * 0.45);
+    if (anim.hangingBasket) {
+      anim.hangingBasket.rotation.z = Math.sin(t * 0.8 + 0.6) * 0.04;
+      anim.hangingBasket.rotation.x = Math.sin(t * 0.63) * 0.03;
+    }
   }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 
   return { house: house.group, shed, woodpile, chookPen, veggieGarden, deckWorldY, glassMat, update };
 }

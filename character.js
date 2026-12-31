@@ -2,6 +2,7 @@
 // green-blue eyes and a warm smile. Built from simple shapes so it stays light.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { CONFIG } from './config.js';
+import { shadowBlobTexture } from './textures.js';
 
 const C = CONFIG.character.outfit;
 
@@ -12,11 +13,21 @@ export class Character {
     this.rig = new THREE.Group();      // bobs up and down as she walks
     this.group.add(this.rig);
 
-    const hoodieMat = new THREE.MeshStandardMaterial({ color: o.hoodie, roughness: 0.92 });
+    const hoodieMat = new THREE.MeshStandardMaterial({ color: o.hoodie, roughness: 0.88, emissive: 0x2a2620, emissiveIntensity: 0.12 });
     const hoodieDark = new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.95 });
     const jeansMat = new THREE.MeshStandardMaterial({ color: o.jeans, roughness: 0.95 });
     const bootMat = new THREE.MeshStandardMaterial({ color: o.boots, roughness: 0.85 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: o.skin, roughness: 0.75 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: o.skin, roughness: 0.72 });
+
+    // soft round shadow under her feet, keeps her grounded in every light
+    const blob = new THREE.Mesh(
+      new THREE.CircleGeometry(0.62, 20),
+      new THREE.MeshBasicMaterial({ map: shadowBlobTexture(), transparent: true, opacity: 0.5, depthWrite: false, color: 0x1a1410 })
+    );
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.y = 0.02;
+    blob.renderOrder = 1;
+    this.group.add(blob);
 
     // ----- Legs -----
     this.legs = [];
@@ -138,8 +149,21 @@ export class Character {
     const rootCol = new THREE.Color(o.hairRoot);
     const midCol = new THREE.Color(o.hairMid);
     const tipCol = new THREE.Color(o.hairTip);
-    const capMat = new THREE.MeshStandardMaterial({ color: o.hairRoot, roughness: 0.55 });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.123, 20, 16), capMat);
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0.08 });
+    const capGeo = new THREE.SphereGeometry(0.123, 20, 16);
+    {
+      // ombre on the hair cap: purple at the crown, blue lower down
+      const cp = capGeo.attributes.position;
+      const cc = new Float32Array(cp.count * 3);
+      const c0 = new THREE.Color(o.hairRoot), c1 = new THREE.Color(o.hairMid), cT = new THREE.Color();
+      for (let v = 0; v < cp.count; v++) {
+        const t = Math.min(1, Math.max(0, (0.06 - cp.getY(v)) / 0.16));
+        cT.copy(c0).lerp(c1, t);
+        cc[v * 3] = cT.r; cc[v * 3 + 1] = cT.g; cc[v * 3 + 2] = cT.b;
+      }
+      capGeo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+    }
+    const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.set(0, 0.026, -0.022);
     cap.scale.set(1.06, 1.02, 1.06);
     cap.castShadow = true;
@@ -149,7 +173,7 @@ export class Character {
     head.add(this.hairGroup);
 
     // Wavy ombre strand material (vertex colours from purple roots to blue tips)
-    const strandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 });
+    const strandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 });
     const H = CONFIG.character.hair;
     const rng = (() => { let s = 987654321; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
     const cTmp = new THREE.Color();
