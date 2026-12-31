@@ -339,6 +339,7 @@ function applyQuality() {
     scene.traverse((o) => { if (o.material) { const mats = Array.isArray(o.material) ? o.material : [o.material]; mats.forEach((m) => { m.needsUpdate = true; }); } });
   }
   // detail scales with quality: grass, dust, fireflies, birds
+  world.setQuality(q);
   nature.setQuality(q);
   effects.setQuality(q);
   renderer.setSize(window.innerWidth, window.innerHeight, false);

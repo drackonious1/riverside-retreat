@@ -90,11 +90,6 @@ export function createWorld(scene) {
           return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
                      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
         }
-        float fbm(vec2 p) {
-          float v = 0.0, a = 0.5;
-          for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
-          return v;
-        }
         void main() {
           vec3 d = normalize(vDir);
           float h = d.y;
@@ -109,10 +104,11 @@ export function createWorld(scene) {
           // soft drifting clouds, lit from the sun side
           if (h > 0.015 && uCloud > 0.01) {
             vec2 cp = d.xz / (h + 0.22) * 1.45 + vec2(uTime * 0.010, uTime * 0.004);
-            float c = fbm(cp);
+            // two cheap octaves keep phone GPUs happy
+            float c = vnoise(cp) * 0.68 + vnoise(cp * 2.07 + vec2(19.1, 7.3)) * 0.32;
             float cover = smoothstep(0.56 - uCloud * 0.24, 0.80, c);
-            float lit = fbm(cp + sd.xz * 0.28);
-            vec3 ccol = mix(uCloudShade, uCloudLit, clamp(lit * 1.35, 0.0, 1.0));
+            float lit = vnoise(cp * 1.3 + sd.xz * 0.45 + vec2(3.1, 8.7));
+            vec3 ccol = mix(uCloudShade, uCloudLit, clamp(lit * 1.45, 0.0, 1.0));
             ccol += uSunColor * pow(s, 6.0) * 0.45;
             col = mix(col, ccol, cover * smoothstep(0.015, 0.16, h) * 0.82);
           }
@@ -393,7 +389,8 @@ export function createWorld(scene) {
     skyUniforms.uSunColor.value.copy(env.sunColor);
     skyUniforms.uSunDir.value.copy(sunDir);
     skyUniforms.uGlow.value = 1.0;
-    skyUniforms.uCloud.value = env.clouds ?? 0.5;
+    lastClouds = env.clouds ?? 0.5;
+    skyUniforms.uCloud.value = cloudsOn ? lastClouds : 0;
     // cloud colours: sunlit warm on top, cooler shadow underneath
     skyUniforms.uCloudLit.value.copy(env.skyMid).lerp(env.sunColor, 0.45).lerp(env.skyHorizon, 0.25);
     skyUniforms.uCloudShade.value.copy(env.skyTop).lerp(env.fogColor, 0.45).multiplyScalar(0.86);
@@ -419,5 +416,13 @@ export function createWorld(scene) {
     skyUniforms.uTime.value = elapsed;
   }
 
-  return { applyEnvironment, update, sun, hemi, ambient, skyUniforms, waterUniforms, terrain, hills, sunDir, pathSamples };
+  // Low quality drops the sky clouds to save phone GPU time.
+  let cloudsOn = true;
+  let lastClouds = 0.5;
+  function setQuality(q) {
+    cloudsOn = q !== 'low';
+    skyUniforms.uCloud.value = cloudsOn ? lastClouds : 0;
+  }
+
+  return { applyEnvironment, update, setQuality, sun, hemi, ambient, skyUniforms, waterUniforms, terrain, hills, sunDir, pathSamples };
 }
