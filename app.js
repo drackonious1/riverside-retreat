@@ -118,6 +118,12 @@ let pointerLocked = false;
 let dragging = false;
 let lastMouse = { x: 0, y: 0 };
 
+// Touch controls (phones and tablets). Disabled on mouse and keyboard devices.
+const tch = { enabled: false, joyX: 0, joyY: 0, joyActive: false, fast: false };
+const lookTouches = new Map();
+const TOUCH_LOOK_SCALE = 1.35;
+let resetTouchInput = () => {};
+
 const start = CONFIG.layout.porchStart;
 const player = {
   pos: new THREE.Vector3(start[0] + 5.9, 0, start[1] + 0.5),
@@ -284,7 +290,7 @@ function setMenu(open) {
   menuOpen = open;
   menuEl.classList.toggle('hidden', !open);
   if (open && document.pointerLockElement) document.exitPointerLock();
-  if (open) keys.clear();
+  if (open) { keys.clear(); resetTouchInput(); }
   updateHint();
 }
 
@@ -341,6 +347,9 @@ function refreshUI() {
   optAuto.checked = settings.autoLookInRelax;
   optQuality.value = settings.quality;
   world.waterUniforms.uFlow.value = settings.riverFlowSpeed;
+  const fastBtn = $('touch-fast'), modeBtn = $('touch-mode');
+  if (fastBtn) fastBtn.classList.toggle('active', tch.fast);
+  if (modeBtn) modeBtn.textContent = settings.cameraMode === 'walk' ? 'Relaxed' : 'Walk';
 }
 
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => setCameraMode(b.dataset.mode));
@@ -367,6 +376,15 @@ $('menu-reset').addEventListener('click', () => {
 $('menu-quit').addEventListener('click', () => { if (window.farmAPI) window.farmAPI.quit(); else window.close(); });
 
 function updateHint() {
+  if (tch.enabled) {
+    if (settings.cameraMode === 'walk') {
+      hudHint.textContent = 'Left stick: walk  ·  Drag the right side: look  ·  Fast: quicker  ·  Settings: menu';
+    } else {
+      hudHint.textContent = 'Relaxed look-around: drag to look and tilt  ·  Walk button: walk around  ·  Settings: menu';
+    }
+    lookPrompt.classList.add('hidden');
+    return;
+  }
   if (settings.cameraMode === 'walk') {
     hudHint.textContent = 'WASD or arrows: walk  ·  Click or drag the mouse: look  ·  Shift: quicker  ·  R: relaxed look-around  ·  M: settings';
   } else {
@@ -374,6 +392,85 @@ function updateHint() {
   }
   const showPrompt = settings.cameraMode === 'walk' && !pointerLocked && !menuOpen && !cam.debug;
   lookPrompt.classList.toggle('hidden', !showPrompt);
+}
+
+// ---------------------------------------------------------------------------
+//  TOUCH CONTROLS (left stick walks, right-side drag looks, Fast / Relaxed buttons)
+// ---------------------------------------------------------------------------
+function setupTouch() {
+  const stick = $('touch-stick'), knob = $('touch-knob');
+  const fastBtn = $('touch-fast'), modeBtn = $('touch-mode');
+  const RADIUS = 34;
+  let stickId = null, cx = 0, cy = 0;
+
+  const moveKnob = () => { knob.style.transform = 'translate(' + (tch.joyX * RADIUS).toFixed(1) + 'px, ' + (tch.joyY * RADIUS).toFixed(1) + 'px)'; };
+  const resetStick = () => { stickId = null; tch.joyActive = false; tch.joyX = 0; tch.joyY = 0; moveKnob(); };
+
+  const updateStick = (t) => {
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > RADIUS) { dx = (dx / len) * RADIUS; dy = (dy / len) * RADIUS; }
+    tch.joyX = dx / RADIUS; tch.joyY = dy / RADIUS;
+    moveKnob();
+  };
+
+  stick.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    startAudio();
+    const t = e.changedTouches[0];
+    const r = stick.getBoundingClientRect();
+    cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+    stickId = t.identifier;
+    tch.joyActive = true;
+    updateStick(t);
+  }, { passive: false });
+  stick.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === stickId) updateStick(t);
+  }, { passive: false });
+  const endStick = (e) => {
+    for (const t of e.changedTouches) if (t.identifier === stickId) resetStick();
+  };
+  stick.addEventListener('touchend', endStick, { passive: false });
+  stick.addEventListener('touchcancel', endStick, { passive: false });
+
+  // Drag on the right side of the screen to look around (walk and relaxed modes).
+  canvas.addEventListener('touchstart', (e) => {
+    if (menuOpen) return;
+    e.preventDefault();
+    startAudio();
+    for (const t of e.changedTouches) {
+      if (t.clientX > window.innerWidth * 0.3) lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    if (!lookTouches.size) return;
+    let used = false;
+    for (const t of e.changedTouches) {
+      const last = lookTouches.get(t.identifier);
+      if (!last) continue;
+      used = true;
+      lookBy((t.clientX - last.x) * TOUCH_LOOK_SCALE, (t.clientY - last.y) * TOUCH_LOOK_SCALE);
+      last.x = t.clientX; last.y = t.clientY;
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+  const endLook = (e) => { for (const t of e.changedTouches) lookTouches.delete(t.identifier); };
+  canvas.addEventListener('touchend', endLook);
+  canvas.addEventListener('touchcancel', endLook);
+
+  fastBtn.addEventListener('click', () => {
+    tch.fast = !tch.fast;
+    fastBtn.classList.toggle('active', tch.fast);
+  });
+  modeBtn.addEventListener('click', () => {
+    setCameraMode(settings.cameraMode === 'walk' ? 'relax' : 'walk');
+  });
+
+  resetTouchInput = () => {
+    resetStick();
+    lookTouches.clear();
+  };
 }
 
 window.addEventListener('resize', () => {
@@ -424,6 +521,14 @@ window.__farm = {
     menuOpen,
     dayCycleSpeed: settings.dayCycleSpeed,
     cameraPos: [camera.position.x, camera.position.y, camera.position.z],
+    camYaw: cam.yaw,
+    camPitch: cam.pitch,
+    orbitAngle: cam.orbitAngle,
+    orbitHeight: cam.orbitHeight,
+    touch: tch.enabled,
+    joy: [tch.joyX, tch.joyY],
+    joyActive: tch.joyActive,
+    fast: tch.fast,
     errorCount: errors.length,
   }),
   debugView,
@@ -463,8 +568,9 @@ function frame() {
     if (keys.has('KeyA')) s -= 1;
     if (keys.has('ArrowLeft')) cam.yaw += dt * 1.9;
     if (keys.has('ArrowRight')) cam.yaw -= dt * 1.9;
+    if (tch.joyActive) { f += -tch.joyY; s += tch.joyX; }
     const len = Math.hypot(f, s);
-    const maxSpeed = settings.walkSpeed * ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 1.6 : 1);
+    const maxSpeed = settings.walkSpeed * ((keys.has('ShiftLeft') || keys.has('ShiftRight') || tch.fast) ? 1.6 : 1);
     let wx = 0, wz = 0;
     if (len > 0) {
       f /= len; s /= len;
@@ -580,6 +686,14 @@ function frame() {
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   applyQuality();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  // Show phone controls only on touch screens (touch with no hover pointer).
+  tch.enabled = window.matchMedia('(pointer: coarse)').matches ||
+    (navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches);
+  if (tch.enabled) {
+    document.body.classList.add('touch');
+    $('touch-ui').classList.remove('hidden');
+    setupTouch();
+  }
   refreshUI();
   updateHint();
   // If sound was left on, it will start on the first click or key press (browser rule).

@@ -24,6 +24,16 @@ Deployed on Vercel as project `riverside-retreat`.
 | Mouse wheel (relaxed mode) | Zoom in and out |
 | `F11` | Full screen |
 
+### On a phone or tablet (touch screens only)
+
+- **Left thumb stick**: walk.
+- **Drag on the right side of the screen**: look around (or orbit in relaxed mode).
+- **Settings** button (top right): open the settings menu. The panel scrolls.
+- **Fast** button: toggle a quicker walk.
+- **Relaxed / Walk** button: switch between walk around and relaxed look-around.
+
+The touch controls only appear on touch screens. Mouse and keyboard users see
+no change.
 ## Settings menu (press M)
 
 - **Time of day**: Dawn, Clear day, Golden hour, Dusk, Night.
