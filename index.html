@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Riverside Retreat Relaxation Farm</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Loading screen -->
+  <div id="loading">
+    <div class="loading-inner">
+      <h1>Riverside Retreat</h1>
+      <p>Relaxation Farm</p>
+      <div class="loading-note" id="loading-note">Settling into the golden hour...</div>
+    </div>
+  </div>
+
+  <!-- Small always-on HUD -->
+  <div id="hud">
+    <div id="hud-time"><span id="hud-time-label">Golden hour</span></div>
+    <div id="hud-hint"></div>
+  </div>
+  <button id="menu-toggle" title="Open settings (M)">Settings <span>M</span></button>
+
+  <!-- Settings menu -->
+  <div id="menu" class="hidden">
+    <div class="menu-panel">
+      <div class="menu-head">
+        <div>
+          <h2>Farm settings</h2>
+          <p class="menu-sub">No goals here. Change anything, any time.</p>
+        </div>
+        <button id="menu-close" title="Close (Esc)">Close</button>
+      </div>
+
+      <section class="menu-section">
+        <h3>Time of day</h3>
+        <div id="time-buttons" class="btn-row"></div>
+        <label class="row">
+          <span>Day cycle speed</span>
+          <input type="range" id="opt-cycle" min="0" max="4" step="0.05" />
+          <output id="out-cycle"></output>
+        </label>
+        <p class="hint">0 pauses time. Higher numbers make the day roll faster.</p>
+      </section>
+
+      <section class="menu-section">
+        <h3>Camera</h3>
+        <div class="btn-row">
+          <button data-mode="walk">Walk around</button>
+          <button data-mode="relax">Relaxed look-around</button>
+        </div>
+        <label class="row">
+          <span>Walk speed</span>
+          <input type="range" id="opt-walkspeed" min="1" max="8" step="0.1" />
+          <output id="out-walkspeed"></output>
+        </label>
+        <label class="row">
+          <span>Relaxed drift speed</span>
+          <input type="range" id="opt-orbitspeed" min="0" max="0.2" step="0.005" />
+          <output id="out-orbitspeed"></output>
+        </label>
+        <label class="row check">
+          <input type="checkbox" id="opt-autolook" />
+          <span>Slow automatic drift in look-around mode</span>
+        </label>
+        <label class="row">
+          <span>Field of view</span>
+          <input type="range" id="opt-fov" min="40" max="85" step="1" />
+          <output id="out-fov"></output>
+        </label>
+      </section>
+
+      <section class="menu-section">
+        <h3>Sound and picture</h3>
+        <label class="row check">
+          <input type="checkbox" id="opt-sound" />
+          <span>Gentle soundtrack and river sounds</span>
+        </label>
+        <label class="row">
+          <span>Volume</span>
+          <input type="range" id="opt-volume" min="0" max="1" step="0.01" />
+          <output id="out-volume"></output>
+        </label>
+        <label class="row">
+          <span>River flow speed</span>
+          <input type="range" id="opt-river" min="0" max="2" step="0.05" />
+          <output id="out-river"></output>
+        </label>
+        <label class="row">
+          <span>Picture quality</span>
+          <select id="opt-quality">
+            <option value="low">Low (fastest)</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="menu-section">
+        <h3>Controls</h3>
+        <div class="keys">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys: walk</div>
+          <div><kbd>Mouse</kbd> drag or click to look around</div>
+          <div><kbd>Shift</kbd> walk a little quicker</div>
+          <div><kbd>R</kbd> switch between walk and relaxed look-around</div>
+          <div><kbd>M</kbd> or <kbd>Esc</kbd> open or close this menu</div>
+          <div><kbd>F11</kbd> full screen</div>
+        </div>
+        <p class="hint">All values live in <code>config.js</code> too, if you want to edit them later.</p>
+      </section>
+
+      <div class="menu-foot">
+        <button id="menu-reset">Reset to defaults</button>
+        <button id="menu-quit" class="danger">Quit farm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Click-to-look prompt -->
+  <div id="look-prompt" class="hidden">Click the scene to look around with the mouse. Press Esc to release.</div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
