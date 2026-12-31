@@ -584,5 +584,7 @@ function frame() {
   updateHint();
   // If sound was left on, it will start on the first click or key press (browser rule).
   if (settings.soundOn) { ambience.volume = settings.volume; }
+  // The browser copy has no 'Quit farm' button: a tab closes with its own X.
+  if (!window.farmAPI) { const q = document.getElementById('menu-quit'); if (q) q.style.display = 'none'; }
   requestAnimationFrame(frame);
 })();
