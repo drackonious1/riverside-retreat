@@ -415,7 +415,7 @@ function setupTouch() {
   };
 
   stick.addEventListener('touchstart', (e) => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     startAudio();
     const t = e.changedTouches[0];
     const r = stick.getBoundingClientRect();
@@ -425,7 +425,7 @@ function setupTouch() {
     updateStick(t);
   }, { passive: false });
   stick.addEventListener('touchmove', (e) => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     for (const t of e.changedTouches) if (t.identifier === stickId) updateStick(t);
   }, { passive: false });
   const endStick = (e) => {
@@ -437,7 +437,7 @@ function setupTouch() {
   // Drag on the right side of the screen to look around (walk and relaxed modes).
   canvas.addEventListener('touchstart', (e) => {
     if (menuOpen) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     startAudio();
     for (const t of e.changedTouches) {
       if (t.clientX > window.innerWidth * 0.3) lookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
@@ -453,7 +453,7 @@ function setupTouch() {
       lookBy((t.clientX - last.x) * TOUCH_LOOK_SCALE, (t.clientY - last.y) * TOUCH_LOOK_SCALE);
       last.x = t.clientX; last.y = t.clientY;
     }
-    if (used) e.preventDefault();
+    if (used && e.cancelable) e.preventDefault();
   }, { passive: false });
   const endLook = (e) => { for (const t of e.changedTouches) lookTouches.delete(t.identifier); };
   canvas.addEventListener('touchend', endLook);
