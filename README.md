@@ -62,12 +62,28 @@ All tunable numbers live in `config.js`:
 
 Commit and push to `main`; Vercel redeploys automatically if the project is linked to this repo.
 
+## Graphics and quality
+
+All textures are made in code with small canvas images (no downloads, no paid
+assets). Picture quality in the menu scales the detail:
+
+- **Low**: no shadows, no clouds, no dust, no birds, 650 grass tufts.
+- **Medium**: soft shadows, clouds, dust and fireflies, 1700 grass tufts.
+- **High**: sharper shadows, clouds, dust, fireflies, birds, 3400 grass tufts.
+
+Other visual touches: wind in the grass and sunflowers, a cloud sky shader,
+reflective river with sparkles, warm window glow, veranda fairy lights,
+dust motes in golden light, fireflies at night, extra yard props.
+Counts live in `config.js` under `graphics`.
+
 ## Files
 
 - `index.html`, `style.css` - page shell and the settings menu.
 - `app.js` - camera modes, walking, day cycle, menu wiring.
-- `world.js` - sky, lights, terrain, river, red dirt paths, distant hills.
-- `nature.js` - gum trees, sunflowers, fences, river rocks, jetty.
+- `world.js` - sky, clouds, lights, terrain, river, red dirt paths, distant hills.
+- `textures.js` - small procedural textures (dirt, grass, wood, roof, bark, petals).
+- `effects.js` - sun halo, dust motes, fireflies, birds.
+- `nature.js` - gum trees, sunflowers, grass tufts, fences, river rocks, jetty.
 - `buildings.js` - farmhouse, veranda and porch items, shed, woodpile, chook pen, veggie garden.
 - `character.js` - the farm woman.
 - `animals.js` - horses, kelpies, goats, chooks.
